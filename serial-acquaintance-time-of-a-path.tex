@@ -1,0 +1,553 @@
+% SPDX-FileCopyrightText: 2026 Sam Tonetto
+% SPDX-License-Identifier: CC-BY-4.0
+% The paper and figures are licensed under https://creativecommons.org/licenses/by/4.0/
+% Single file. Compile twice with pdfLaTeX or use Tectonic.
+% The page breaks pair each figure with its discussion.
+% Panels of Figure 1 come from figure.py, and Figure 2 from figure2.py. Use --2134 for both scripts.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,hmargin=23.5mm,top=19mm,bottom=18.5mm,footskip=10mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,xcolor,tikz,caption}
+\usetikzlibrary{arrows.meta}
+\definecolor{ink}{HTML}{183B4E}
+\definecolor{sea}{HTML}{11857B}
+\definecolor{rust}{HTML}{B04A20}
+\definecolor{plum}{HTML}{7A4A9E}
+\definecolor{halo}{HTML}{F9DE93}
+\usepackage[colorlinks=true]{hyperref}
+\hypersetup{pdftitle={The serial acquaintance time of a path}}
+
+\definecolor{heading}{HTML}{18191A}
+\definecolor{links}{HTML}{2D4653}
+\hypersetup{linkcolor=links,citecolor=links,urlcolor=links,pdfauthor={Sam Tonetto}}
+
+\newcommand{\sectionface}{\centering\scshape}
+\newcommand{\labelstyle}{\bfseries}
+\newcommand{\footline}{%
+  \ifnum\value{page}=1
+    \rlap{\footnotesize Copyright 2026 Sam Tonetto.\enspace
+      \href{https://creativecommons.org/licenses/by/4.0/}{CC~BY~4.0}}%
+  \fi
+  \hfil\small\thepage\hfil}
+\newcommand{\papertitle}{%
+  \begingroup\centering
+  {\fontsize{18.5}{22}\selectfont\bfseries The serial acquaintance time of a path\par}
+  \vskip 9pt
+  {\scshape Sam Tonetto\par}
+  \vskip 4pt
+  {\small 30 December 2026\par}
+  \endgroup\vskip 15pt}
+\newcommand{\abstracthead}{{\bfseries Abstract\par}\vskip 6pt}
+\newcommand{\secnumber}[1]{\csname the#1\endcsname.\enspace}
+
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{\z@}
+  {-16pt plus -1pt minus -1pt}{8pt}
+  {\normalfont\fontsize{13.5}{18}\selectfont\color{heading}\sectionface}}
+\renewcommand{\@seccntformat}[1]{\secnumber{#1}}
+\def\ps@note{\let\@oddhead\@empty\let\@evenhead\@empty
+  \def\@oddfoot{\normalfont\footline}\let\@evenfoot\@oddfoot}
+\makeatother
+\pagestyle{note}
+\newtheoremstyle{result}{8pt minus 2pt}{8pt minus 2pt}{\itshape}{}{\labelstyle}{.}{.5em}{}
+\newtheoremstyle{statement}{8pt minus 2pt}{8pt minus 2pt}{}{}{\labelstyle}{.}{.5em}{}
+\theoremstyle{result}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{statement}
+\newtheorem{definition}[theorem]{Definition}
+\DeclareMathOperator{\SAC}{SAC}
+\DeclareMathOperator{\AC}{AC}
+
+\renewenvironment{abstract}
+  {\par\begingroup\centering\small\abstracthead
+   \begin{minipage}{.94\textwidth}
+   \fontsize{10}{12.2}\selectfont
+   \setlength{\parindent}{1em}\setlength{\parskip}{1.5pt}%
+   \noindent\ignorespaces}
+  {\par\end{minipage}\par\endgroup}
+\DeclareCaptionFont{captionface}{\fontsize{10}{12}\selectfont}
+\captionsetup{font=captionface,labelfont={bf,color=heading},width=.94\textwidth,skip=7pt}
+% Each illustration stays with its discussion.
+\newenvironment{illustration}
+  {\par\noindent\begin{minipage}{\linewidth}\centering\captionsetup{type=figure}}
+  {\par\end{minipage}\par}
+\begin{document}
+% Indent successive paragraphs. Open flush after headings and separated blocks.
+\fontsize{10.95}{13.5}\selectfont
+\frenchspacing
+\setlength{\parindent}{1em}
+\setlength{\parskip}{.5pt plus .5pt minus .5pt}
+\setlength{\emergencystretch}{1em}
+\hyphenpenalty=1300
+\binoppenalty=10000
+\tolerance=1200
+\setlength{\abovedisplayskip}{8pt minus 2pt}
+\setlength{\belowdisplayskip}{8pt minus 2pt}
+\setlength{\abovedisplayshortskip}{3pt minus 1pt}
+\setlength{\belowdisplayshortskip}{5pt minus 1pt}
+\raggedbottom
+\begingroup
+\setlength{\parskip}{0pt}
+\papertitle
+\begin{abstract}
+Place one agent on each vertex of a connected graph $G$ with $n$ vertices. At each step, two adjacent agents may swap places.
+The \emph{serial acquaintance time} $\SAC(G)$ is the least number of swaps needed for every pair of agents to have been adjacent.
+For the path~$P_n$, we prove that $\SAC(P_n)=\binom{n-1}{2}$.
+This establishes an optimality claim of Romanello et~al.\ and confirms a conjecture of Tseng.
+For the lower bound, consider any sequence of swaps on $G$ in which every pair of agents has been adjacent.
+We show that by inserting at most $n-1$ swaps we can make the agents finish in any prescribed arrangement.
+On a path, we can therefore make them finish in reverse order.
+Since every pair must then swap at least once, the original sequence must contain at least $\binom n2-(n-1)$ swaps.
+We also determine the minimum number of insertions needed for any prescribed arrangement.
+These results have been formalized in Lean~4.
+\end{abstract}
+\endgroup
+
+\section{Introduction}
+
+Line up $n$ agents. At each step two neighbors may swap places. How many swaps are needed before every pair of agents has been adjacent?
+
+Let $G$ be a connected graph on $n$ vertices. To specify an \emph{arrangement}, place one agent on each vertex.
+In one \emph{swap}, we exchange the agents at the ends of an edge. A \emph{schedule} is a finite sequence of swaps from some starting arrangement.
+Two agents \emph{meet} whenever they are adjacent, including at the start. They may meet more than once and need not swap with each other. A schedule is \emph{complete} if every pair~meets.
+
+\begin{definition}\label{def:sac}
+The \emph{serial acquaintance time} of $G$, written $\SAC(G)$, is the least number of swaps in a complete schedule for~$G$.
+\end{definition}
+
+\noindent
+Complete schedules exist because $G$ is connected. We may fix the starting arrangement, since renaming the agents preserves all meetings.
+
+We use the name \emph{serial acquaintance time} by analogy with the acquaintance time $\AC(G)$ of Benjamini, Shinkar and Tsur~\cite{bst}.
+They count rounds of simultaneous swaps on pairwise disjoint edges and record meetings after each round. We count individual swaps and record meetings after each swap.
+
+In the \emph{Token Meeting Problem} of Stargalla and Wagner~\cite[\S2]{stargalla}, one specifies which pairs must meet. When every pair must meet, their minimum swap count $\mathrm{MS}(G,K_n)$ equals $\SAC(G)$.
+Although they allow simultaneous swaps on disjoint edges, performing these swaps one at a time preserves all meetings and may create new ones.
+
+O'Gorman et~al.~\cite{ogorman} connected acquaintance time with qubit routing. One question in this setting is how many SWAP gates are needed for every pair of qubits to meet~\cite{romanello,tseng}. The cycle version has also been posed for guests at a round table~\cite[case~1]{tjeng} and for braids~\cite{oeis}.
+
+Our main result is the exact value for the path $P_n$ on $n$ vertices.
+
+\begin{theorem}\label{thm:path}
+For every $n\ge2$, \ $\displaystyle\SAC(P_n)=\binom{n-1}{2}$.
+\end{theorem}
+
+\noindent
+We prove Theorem~\ref{thm:path} in Section~\ref{sec:path}. Known constructions give the upper bound. For the lower bound, consider reversing the initial order of the agents.
+This takes at least $\binom n2$ swaps, since each pair must swap at least once.
+We show that we can turn any complete schedule into a reversal by inserting at most $n-1$ extra swaps.
+So every complete schedule has at least $\binom n2-(n-1)=\binom{n-1}2$~swaps.
+
+\newpage
+\noindent On the left of Figure~\ref{fig:strands}, the agents finish in the order $2134$, from top to bottom. Every pair except $\{1,2\}$ finishes in its original relative order.
+To reach $4321$ by appending swaps, we would need five more. But as the right panel shows, three insertions suffice, one after each original swap.
+
+\vspace{9pt minus 2pt}
+\begin{illustration}
+\begin{tikzpicture}[x=.86cm,y=-.55cm,strand/.style={line width=1.5pt,line cap=round},link/.style={ink,line width=1.3pt,dash pattern=on 0pt off 3pt,line cap=round}]
+\begin{scope}
+\node[ink,anchor=base] at (3,.2) {\small a complete schedule: 3 swaps};
+\fill[halo] (1.5,2.5) circle[x radius=.34,y radius=.74];
+\fill[halo] (3.5,2.5) circle[x radius=.34,y radius=.74];
+\fill[halo] (5.5,2.5) circle[x radius=.34,y radius=.74];
+\draw[link] (1.5,2) -- (1.5,3);
+\draw[link] (3.5,2) -- (3.5,3);
+\draw[link] (5.5,2) -- (5.5,3);
+\draw[strand,rust] (0,1) -- (1,1) -- (2,1) .. controls +(.5,0) and +(-.5,0) .. (3,2) -- (4,2) -- (5,2) -- (6,2);
+\draw[strand,sea] (0,2) -- (1,2) -- (2,2) .. controls +(.5,0) and +(-.5,0) .. (3,1) -- (4,1) -- (5,1) -- (6,1);
+\draw[strand,ink] (0,3) .. controls +(.5,0) and +(-.5,0) .. (1,4) -- (2,4) -- (3,4) -- (4,4) .. controls +(.5,0) and +(-.5,0) .. (5,3) -- (6,3);
+\draw[strand,plum] (0,4) .. controls +(.5,0) and +(-.5,0) .. (1,3) -- (2,3) -- (3,3) -- (4,3) .. controls +(.5,0) and +(-.5,0) .. (5,4) -- (6,4);
+\node[left,rust] at (-.05,1) {\textbf{1}};
+\node[left,sea] at (-.05,2) {\textbf{2}};
+\node[left,ink] at (-.05,3) {\textbf{3}};
+\node[left,plum] at (-.05,4) {\textbf{4}};
+\node[right,sea] at (6.05,1) {\textbf{2}};
+\node[right,rust] at (6.05,2) {\textbf{1}};
+\node[right,ink] at (6.05,3) {\textbf{3}};
+\node[right,plum] at (6.05,4) {\textbf{4}};
+\end{scope}
+\begin{scope}[xshift=7.9cm]
+\node[ink,anchor=base] at (3,.2) {\small the reversal: 6 swaps};
+\fill[halo] (1.5,2.5) circle[x radius=.34,y radius=.74];
+\fill[halo] (3.5,2.5) circle[x radius=.34,y radius=.74];
+\fill[halo] (5.5,2.5) circle[x radius=.34,y radius=.74];
+\draw[strand,rust] (0,1) -- (1,1) -- (2,1) .. controls +(.5,0) and +(-.5,0) .. (3,2) .. controls +(.5,0) and +(-.5,0) .. (4,3) .. controls +(.5,0) and +(-.5,0) .. (5,4) -- (6,4);
+\draw[strand,sea] (0,2) -- (1,2) .. controls +(.5,0) and +(-.5,0) .. (2,3) -- (3,3) .. controls +(.5,0) and +(-.5,0) .. (4,2) -- (5,2) .. controls +(.5,0) and +(-.5,0) .. (6,3);
+\draw[strand,ink] (0,3) .. controls +(.5,0) and +(-.5,0) .. (1,4) -- (2,4) -- (3,4) -- (4,4) .. controls +(.5,0) and +(-.5,0) .. (5,3) .. controls +(.5,0) and +(-.5,0) .. (6,2);
+\draw[strand,plum] (0,4) .. controls +(.5,0) and +(-.5,0) .. (1,3) .. controls +(.5,0) and +(-.5,0) .. (2,2) .. controls +(.5,0) and +(-.5,0) .. (3,1) -- (4,1) -- (5,1) -- (6,1);
+\node[left,rust] at (-.05,1) {\textbf{1}};
+\node[left,sea] at (-.05,2) {\textbf{2}};
+\node[left,ink] at (-.05,3) {\textbf{3}};
+\node[left,plum] at (-.05,4) {\textbf{4}};
+\node[right,plum] at (6.05,1) {\textbf{4}};
+\node[right,ink] at (6.05,2) {\textbf{3}};
+\node[right,sea] at (6.05,3) {\textbf{2}};
+\node[right,rust] at (6.05,4) {\textbf{1}};
+\end{scope}
+\end{tikzpicture}
+\caption{Time runs from left to right, with one strand per agent. Crossings indicate swaps. We insert a swap at each highlight. The original swaps remain on the same edges, in the same order. For example, the swap on the top edge is between agents~1~and~2 in the original schedule and agents~1~and~4 in the modified schedule.}
+\label{fig:strands}
+\end{illustration}
+
+\vspace{11pt}\noindent
+Several authors have given complete schedules for the path using $\binom{n-1}2$ swaps. The difficulty is to show that fewer swaps cannot suffice.
+
+Angel and Shinkar~\cite{angel} proved that $\AC(P_n)=n-2$ for $n\ge2$. In their schedule the agents swap on odd-numbered edges in odd rounds and on even-numbered edges in even rounds.
+Weidenfeller et~al.~\cite[Appendix~A.1]{weidenfeller} showed that this alternating schedule minimizes the number of swap layers for qubits on a line.
+Weggemans et~al.~\cite[Proposition~E.1]{weggemans} showed that it uses exactly $\binom{n-1}2$ swaps.
+
+In Section~\ref{sec:path} we use a different construction, given by Romanello, Lizzio Bosco, Serra and Piazza~\cite[\S4.3, just before Lemma~1]{romanello}.
+They obtain a complete schedule with $\binom{n-1}2$ swaps by reversing the order of $n-1$ agents.
+They state that this number is optimal for the path, but do not prove that every complete schedule requires at least this many swaps.
+The lower bound they cite applies to the reversal itself.
+However, a complete schedule need not reverse the order of any $n-1$ agents.
+For example, the schedule on the left of Figure~\ref{fig:strands} is
+\[
+  1234\to1243\to2143\to2134.
+\]
+Each swap brings one new pair together. In order, these pairs are $\{2,4\}$, $\{1,4\}$ and $\{1,3\}$.
+
+Weggemans et~al.~\cite[proof of Proposition~E.2]{weggemans} obtained the lower bound $\lceil(n-1)(n-2)/4\rceil$ by observing that each swap brings at most two new pairs together.
+Tseng~\cite{tseng} improved this bound to $\lfloor(n-1)^2/4\rfloor$, verified the formula in Theorem~\ref{thm:path} by exhaustive search for $3\le n\le 8$, and conjectured it for all~$n$.
+
+Section~\ref{sec:general} gives the general bound, Section~\ref{sec:path} treats paths, and Section~\ref{sec:other} considers other graphs.
+
+\newpage
+\section{A lower bound for every connected graph}\label{sec:general}
+
+To adapt the argument to a general graph, we need a target that takes many swaps to reach, just as the reversal does on a path.
+For two arrangements $\sigma$ and $\tau$ on a connected graph~$G$, let $d_G(\sigma,\tau)$ be the least number of swaps that turn $\sigma$ into~$\tau$.
+Computing this distance is the token swapping problem~\cite{yamanaka}. We define the \emph{swap diameter} of~$G$ by
+\[
+D(G)\;=\;\max_{\sigma,\tau}\,d_G(\sigma,\tau).
+\]
+This is the diameter of the graph whose vertices are the arrangements and whose edges are the swaps (a Cayley graph of the symmetric group).
+
+We specify a schedule by its starting arrangement and an ordered list of edges.
+To \emph{insert} a swap, add an edge anywhere in the list. The original edges stay in order, though different agents may now swap on~them.
+
+\begin{theorem}\label{thm:general}
+Let $G$ be a connected graph on $n$ vertices. Any complete schedule for~$G$ can be modified to end in any chosen arrangement by inserting at most $n-1$ extra swaps at suitable moments. In particular,
+\begin{equation}
+\SAC(G)\;\ge\;D(G)-(n-1).\label{eq:general}
+\end{equation}
+\end{theorem}
+
+\noindent
+Only the original schedule is required to be complete.
+
+\emph{Idea of the proof.} Compare where the agents end with where we want them to end. If agent~$x$ ends where agent~$y$ should be, draw an arrow from $x$ to~$y$.
+For example, in the first panel of Figure~\ref{fig:loops} we want the agents to finish in reverse order.
+Agent 2 ends at the top, where agent 4 should be, so we draw $2\to4$.
+Each agent has one incoming and one outgoing arrow, so the arrows form cycles.
+Everyone is in the right place exactly when every cycle consists of a single agent.
+
+Suppose we insert a swap when two agents are adjacent. From then on, each takes the route the other would have taken.
+They exchange final places and hence exchange their outgoing arrows. If they were in the same cycle, this splits it in two, with one of the agents in each.
+
+There is one difficulty: inserting a swap can prevent two agents from meeting later. We therefore mark one meeting of each pair and work backwards through the marks. Since an insertion cannot affect an earlier meeting, each pair is still adjacent when we reach its mark. At each mark we insert a swap if the agents are in the same~cycle.
+Either way, the two agents are now in different cycles and remain so, since we never merge cycles.
+
+Once we have considered every pair, each agent is in a cycle of its own. We start with at least one cycle and end with~$n$. Since each insertion adds one cycle, we insert at most $n-1$ swaps.
+
+\vspace{10pt}
+\begin{illustration}
+\begin{tikzpicture}[x=1cm,y=1cm,strand/.style={line cap=round,line width=1.1pt},
+ who/.style={circle,draw=#1,text=#1,line width=.9pt,inner sep=1.2pt,font=\footnotesize\bfseries,fill=white},
+ go/.style={-{Stealth[length=4pt]},ink!75,line width=.7pt},cut/.style={-{Stealth[length=6pt]},ink,line width=1pt}]
+\begin{scope}[xshift=0.00cm]
+\draw[ink!75,line width=.6pt] (0.000,-0.715) -- (0.000,-0.395);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-0.555) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (0.000,-1.085) -- (0.000,-0.765);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-0.925) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (0.000,-1.455) -- (0.000,-1.135);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-1.295) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (2.255,-1.085) -- (2.255,-0.765);
+\draw[ink!95,fill=white,line width=.7pt] (2.255,-0.925) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (1.435,-1.085) -- (1.435,-0.765);
+\draw[ink!95,fill=white,line width=.7pt] (1.435,-0.925) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (0.615,-1.085) -- (0.615,-0.765);
+\draw[ink!95,fill=white,line width=.7pt] (0.615,-0.925) circle[radius=1.7pt];
+\draw[strand,rust] (0.000,-0.370) -- (0.410,-0.370) -- (0.820,-0.370) .. controls +(0.205,0) and +(-0.205,0) .. (1.230,-0.740) -- (1.640,-0.740) -- (2.050,-0.740) -- (2.460,-0.740);
+\draw[strand,sea] (0.000,-0.740) -- (0.410,-0.740) -- (0.820,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (1.230,-0.370) -- (1.640,-0.370) -- (2.050,-0.370) -- (2.460,-0.370);
+\draw[strand,ink] (0.000,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (0.410,-1.480) -- (0.820,-1.480) -- (1.230,-1.480) -- (1.640,-1.480) .. controls +(0.205,0) and +(-0.205,0) .. (2.050,-1.110) -- (2.460,-1.110);
+\draw[strand,plum] (0.000,-1.480) .. controls +(0.205,0) and +(-0.205,0) .. (0.410,-1.110) -- (0.820,-1.110) -- (1.230,-1.110) -- (1.640,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (2.050,-1.480) -- (2.460,-1.480);
+\node[left,rust,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-0.370) {1};
+\node[right,sea,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-0.370) {2};
+\node[left,sea,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-0.740) {2};
+\node[right,rust,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-0.740) {1};
+\node[left,ink,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-1.110) {3};
+\node[right,ink,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-1.110) {3};
+\node[left,plum,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-1.480) {4};
+\node[right,plum,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-1.480) {4};
+\begin{scope}[shift={(0.780,-3.12)}]
+\node[who=rust] (1) at (0.00,0.90) {1};
+\node[who=ink] (3) at (0.90,0.90) {3};
+\node[who=sea] (2) at (0.90,0.00) {2};
+\node[who=plum] (4) at (0.00,0.00) {4};
+\draw[go] (2) to[bend left=18] (4);
+\draw[go] (1) to[bend left=10] (3);
+\draw[go] (3) to[bend left=18] (2);
+\draw[go] (4) to[bend left=18] (1);
+\end{scope}
+\end{scope}
+\draw[cut] (2.88,-0.925) -- node[above,font=\footnotesize,inner sep=3pt] {$\{1,3\}$} (3.78,-0.925);
+\begin{scope}[xshift=4.20cm]
+\draw[ink!75,line width=.6pt] (0.000,-0.715) -- (0.000,-0.395);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-0.555) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (0.000,-1.085) -- (0.000,-0.765);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-0.925) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (0.000,-1.455) -- (0.000,-1.135);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-1.295) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (1.435,-1.085) -- (1.435,-0.765);
+\draw[ink!95,fill=white,line width=.7pt] (1.435,-0.925) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (0.615,-1.085) -- (0.615,-0.765);
+\draw[ink!95,fill=white,line width=.7pt] (0.615,-0.925) circle[radius=1.7pt];
+\fill[halo] (2.255,-0.925) ellipse[x radius=.19,y radius=.33];
+\draw[strand,sea] (0.000,-0.740) -- (0.410,-0.740) -- (0.820,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (1.230,-0.370) -- (1.640,-0.370) -- (2.050,-0.370) -- (2.460,-0.370);
+\draw[strand,plum] (0.000,-1.480) .. controls +(0.205,0) and +(-0.205,0) .. (0.410,-1.110) -- (0.820,-1.110) -- (1.230,-1.110) -- (1.640,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (2.050,-1.480) -- (2.460,-1.480);
+\draw[strand,rust] (0.000,-0.370) -- (0.410,-0.370) -- (0.820,-0.370) .. controls +(0.205,0) and +(-0.205,0) .. (1.230,-0.740) -- (1.640,-0.740) -- (2.050,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (2.460,-1.110);
+\draw[strand,rust,line width=2.2pt] (2.050,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (2.460,-1.110);
+\draw[strand,ink] (0.000,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (0.410,-1.480) -- (0.820,-1.480) -- (1.230,-1.480) -- (1.640,-1.480) .. controls +(0.205,0) and +(-0.205,0) .. (2.050,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (2.460,-0.740);
+\draw[strand,ink,line width=2.2pt] (2.050,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (2.460,-0.740);
+\node[left,rust,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-0.370) {1};
+\node[right,sea,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-0.370) {2};
+\node[left,sea,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-0.740) {2};
+\node[right,ink,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-0.740) {3};
+\node[left,ink,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-1.110) {3};
+\node[right,rust,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-1.110) {1};
+\node[left,plum,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-1.480) {4};
+\node[right,plum,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-1.480) {4};
+\begin{scope}[shift={(0.780,-3.12)}]
+\node[who=rust,fill=halo] (1) at (0.00,0.90) {1};
+\node[who=ink,fill=halo] (3) at (0.90,0.90) {3};
+\node[who=sea] (2) at (0.90,0.00) {2};
+\node[who=plum] (4) at (0.00,0.00) {4};
+\draw[go] (2) to[bend left=18] (4);
+\draw[go] (3) to[out=13,in=77,looseness=6] (3);
+\draw[go] (1) to[bend left=18] (2);
+\draw[go] (4) to[bend left=18] (1);
+\end{scope}
+\end{scope}
+\draw[cut] (7.08,-0.925) -- node[above,font=\footnotesize,inner sep=3pt] {$\{1,4\}$} (7.98,-0.925);
+\begin{scope}[xshift=8.40cm]
+\draw[ink!75,line width=.6pt] (0.000,-0.715) -- (0.000,-0.395);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-0.555) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (0.000,-1.085) -- (0.000,-0.765);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-0.925) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (0.000,-1.455) -- (0.000,-1.135);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-1.295) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (0.615,-1.085) -- (0.615,-0.765);
+\draw[ink!95,fill=white,line width=.7pt] (0.615,-0.925) circle[radius=1.7pt];
+\fill[halo] (1.435,-0.925) ellipse[x radius=.19,y radius=.33];
+\draw[strand,sea] (0.000,-0.740) -- (0.410,-0.740) -- (0.820,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (1.230,-0.370) -- (1.640,-0.370) -- (2.050,-0.370) -- (2.460,-0.370);
+\draw[strand,ink] (0.000,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (0.410,-1.480) -- (0.820,-1.480) -- (1.230,-1.480) -- (1.640,-1.480) .. controls +(0.205,0) and +(-0.205,0) .. (2.050,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (2.460,-0.740);
+\draw[strand,rust] (0.000,-0.370) -- (0.410,-0.370) -- (0.820,-0.370) .. controls +(0.205,0) and +(-0.205,0) .. (1.230,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (1.640,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (2.050,-1.480) -- (2.460,-1.480);
+\draw[strand,rust,line width=2.2pt] (1.230,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (1.640,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (2.050,-1.480) -- (2.460,-1.480);
+\draw[strand,plum] (0.000,-1.480) .. controls +(0.205,0) and +(-0.205,0) .. (0.410,-1.110) -- (0.820,-1.110) -- (1.230,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (1.640,-0.740) -- (2.050,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (2.460,-1.110);
+\draw[strand,plum,line width=2.2pt] (1.230,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (1.640,-0.740) -- (2.050,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (2.460,-1.110);
+\node[left,rust,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-0.370) {1};
+\node[right,sea,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-0.370) {2};
+\node[left,sea,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-0.740) {2};
+\node[right,ink,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-0.740) {3};
+\node[left,ink,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-1.110) {3};
+\node[right,plum,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-1.110) {4};
+\node[left,plum,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-1.480) {4};
+\node[right,rust,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-1.480) {1};
+\begin{scope}[shift={(0.780,-3.12)}]
+\node[who=rust,fill=halo] (1) at (0.00,0.90) {1};
+\node[who=ink] (3) at (0.90,0.90) {3};
+\node[who=sea] (2) at (0.90,0.00) {2};
+\node[who=plum,fill=halo] (4) at (0.00,0.00) {4};
+\draw[go] (2) to[bend left=18] (4);
+\draw[go] (3) to[out=13,in=77,looseness=6] (3);
+\draw[go] (4) to[bend left=18] (2);
+\draw[go] (1) to[out=103,in=167,looseness=6] (1);
+\end{scope}
+\end{scope}
+\draw[cut] (11.28,-0.925) -- node[above,font=\footnotesize,inner sep=3pt] {$\{2,4\}$} (12.18,-0.925);
+\begin{scope}[xshift=12.60cm]
+\draw[ink!75,line width=.6pt] (0.000,-0.715) -- (0.000,-0.395);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-0.555) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (0.000,-1.085) -- (0.000,-0.765);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-0.925) circle[radius=1.7pt];
+\draw[ink!75,line width=.6pt] (0.000,-1.455) -- (0.000,-1.135);
+\draw[ink!95,fill=white,line width=.7pt] (0.000,-1.295) circle[radius=1.7pt];
+\fill[halo] (0.615,-0.925) ellipse[x radius=.19,y radius=.33];
+\draw[strand,rust] (0.000,-0.370) -- (0.410,-0.370) -- (0.820,-0.370) .. controls +(0.205,0) and +(-0.205,0) .. (1.230,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (1.640,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (2.050,-1.480) -- (2.460,-1.480);
+\draw[strand,ink] (0.000,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (0.410,-1.480) -- (0.820,-1.480) -- (1.230,-1.480) -- (1.640,-1.480) .. controls +(0.205,0) and +(-0.205,0) .. (2.050,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (2.460,-0.740);
+\draw[strand,sea] (0.000,-0.740) -- (0.410,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (0.820,-1.110) -- (1.230,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (1.640,-0.740) -- (2.050,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (2.460,-1.110);
+\draw[strand,sea,line width=2.2pt] (0.410,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (0.820,-1.110) -- (1.230,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (1.640,-0.740) -- (2.050,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (2.460,-1.110);
+\draw[strand,plum] (0.000,-1.480) .. controls +(0.205,0) and +(-0.205,0) .. (0.410,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (0.820,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (1.230,-0.370) -- (1.640,-0.370) -- (2.050,-0.370) -- (2.460,-0.370);
+\draw[strand,plum,line width=2.2pt] (0.410,-1.110) .. controls +(0.205,0) and +(-0.205,0) .. (0.820,-0.740) .. controls +(0.205,0) and +(-0.205,0) .. (1.230,-0.370) -- (1.640,-0.370) -- (2.050,-0.370) -- (2.460,-0.370);
+\node[left,rust,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-0.370) {1};
+\node[right,plum,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-0.370) {4};
+\node[left,sea,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-0.740) {2};
+\node[right,ink,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-0.740) {3};
+\node[left,ink,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-1.110) {3};
+\node[right,sea,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-1.110) {2};
+\node[left,plum,font=\footnotesize\bfseries,inner sep=2pt] at (0.000,-1.480) {4};
+\node[right,rust,font=\footnotesize\bfseries,inner sep=2pt] at (2.460,-1.480) {1};
+\begin{scope}[shift={(0.780,-3.12)}]
+\node[who=rust] (1) at (0.00,0.90) {1};
+\node[who=ink] (3) at (0.90,0.90) {3};
+\node[who=sea,fill=halo] (2) at (0.90,0.00) {2};
+\node[who=plum,fill=halo] (4) at (0.00,0.00) {4};
+\draw[go] (4) to[out=193,in=257,looseness=6] (4);
+\draw[go] (3) to[out=13,in=77,looseness=6] (3);
+\draw[go] (2) to[out=283,in=347,looseness=6] (2);
+\draw[go] (1) to[out=103,in=167,looseness=6] (1);
+\end{scope}
+\end{scope}
+\end{tikzpicture}
+\caption{We mark the first meeting of each pair in the schedule on the left of Figure~\ref{fig:strands}. Read the panels from left to right. Within the schedule we work backwards, starting at the rightmost ring, where agents 1 and~3 meet. Gold highlights each new swap above and the two agents whose outgoing arrows change below. The thicker lines show the routes exchanged at that step. Below each schedule, an arrow from $x$ to~$y$ means that agent~$x$ finishes where agent~$y$ should be in the reversal~$4321$. Each insertion splits one cycle into two. By the time we reach the initial meetings, all cycles are singletons and no further swaps are needed.}
+\label{fig:loops}
+\end{illustration}
+
+\vspace{11pt}\noindent
+The arrows define a permutation of the agents. If the current permutation is $\rho$, the arrow from $x$ points to~$\rho(x)$. Exchanging the outgoing arrows of $a$ and $b$ interchanges $\rho(a)$ and $\rho(b)$. For the cycle argument alone, the pairs can come in any~order.
+
+\newpage
+\noindent We give a short, self-contained proof of the following lemma. It can also be deduced from a result of M\"uhle and Ripoll~\cite[Lemma~5.11]{muhle} on ordered factorizations. See also Athanasiadis, Brady and Watt~\cite[Theorem~3.5(i)]{abw} for the case of a single cycle.
+
+\begin{lemma}\label{lem:cut}
+Let $\pi$ be a permutation of a set of $n\ge 1$ elements. Write $c(\pi)$ for the number of cycles of $\pi$, including fixed points.
+Suppose the $\binom n2$ pairs of elements are presented once each, in any order. When $\{a,b\}$ is presented, we may exchange the values of the current permutation at $a$ and~$b$. Then we can turn $\pi$ into the identity with $n-c(\pi)\le n-1$ exchanges.
+\end{lemma}
+
+\begin{proof}
+Start with $\pi$. When $\{a,b\}$ is presented, check whether $a$ and $b$ belong to the same cycle of the current permutation. If so, exchange the values at $a$ and~$b$. Otherwise, do nothing.
+
+Write such a cycle as $(a\,A\,b\,B)$, where $A$ and $B$ are possibly empty sequences of elements. \mbox{Exchanging} the outgoing arrows of $a$ and $b$ splits the cycle into
+\[
+(a\,B)\qquad\text{and}\qquad(b\,A).
+\]
+After we consider a pair, its two elements are in different cycles and remain so, since we never merge cycles. Thus we finish with $n$ singleton cycles. We started with $c(\pi)$ cycles, and each exchange adds one, so we make $n-c(\pi)$ exchanges in~all.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:general}]
+Fix a complete schedule and a target arrangement~$\tau$. Mark one meeting of each pair in the original schedule. Work backwards through the marks, breaking ties arbitrarily. At each mark we may insert a swap on the edge joining the pair. If several marks occur at the same moment, put each new swap before those already inserted there.
+
+When we reach the mark for $\{a,b\}$, the schedule up to that mark is unchanged, so $a$ and $b$ are still adjacent. Since the remaining list of edges is fixed, swapping $a$ and $b$ here exchanges their final places and leaves every other agent's final place unchanged.
+
+As we work backwards, the agents who perform an inserted swap may change. For example, in the third panel of Figure~\ref{fig:loops} we insert a swap between agents 1 and~4, but in the fourth panel agents 1 and~2 perform that same~swap.
+
+For the original schedule, put $\pi(x)=y$ if $x$ finishes where $y$ should be in~$\tau$. At the mark for $\{a,b\}$, let $\rho$ be the corresponding permutation for the current schedule. Insert a swap exactly when $a$ and $b$ belong to the same cycle of~$\rho$. Such a swap exchanges $\rho(a)$ and~$\rho(b)$. This is precisely the procedure in the proof of Lemma~\ref{lem:cut}. After exactly $n-c(\pi)$ insertions, the current permutation is the identity and the schedule ends at~$\tau$. Since $c(\pi)\geq1$, we have used at most $n-1$ insertions.
+
+For~\eqref{eq:general}, let $\sigma_0$ be the starting arrangement of a shortest complete schedule. Take two arrangements at distance $D(G)$ and rename the agents in both so that the first becomes~$\sigma_0$. The second is still at distance $D(G)$ from~$\sigma_0$. By inserting at most $n-1$ swaps we can reach it, so~\mbox{$D(G)\le\SAC(G)+(n-1)$}.
+\end{proof}
+
+\begingroup
+\setlength{\abovedisplayskip}{12pt}
+\setlength{\belowdisplayskip}{12pt}
+\setlength{\abovedisplayshortskip}{8pt}
+\setlength{\belowdisplayshortskip}{10pt}
+\setlength{\topsep}{10pt}
+\begin{theorem}\label{thm:count}
+Fix a complete schedule on a connected graph with $n$ vertices and a target arrangement~$\tau$. Put $\pi(x)=y$ if agent $x$ finishes where agent $y$ should be in~$\tau$. The minimum number of insertions needed to reach $\tau$ is $n-c(\pi)$.
+\end{theorem}
+
+\begin{proof}
+The proof of Theorem~\ref{thm:general} shows that $n-c(\pi)$ insertions suffice. Each insertion exchanges two values of the current permutation, so it either splits one cycle or merges two. To go from $c(\pi)$ cycles to $n$ therefore takes at least $n-c(\pi)$ insertions.
+\end{proof}
+
+\noindent
+Theorem~\ref{thm:count} has a simple interpretation. By inserting swaps into a complete schedule, we can reach any target arrangement as cheaply as if we were allowed to exchange any two agents at the end, regardless of their distance in~$G$. In particular, a single insertion suffices to exchange the final positions of any two agents, however far apart they finish.
+
+% Separate the path application from the general result.
+\newpage
+\section{The exact value for the path}\label{sec:path}
+
+\begin{proof}[Proof of Theorem~\ref{thm:path}]\hfill\\[4pt]
+\emph{Lower bound.} To reverse the order of the agents on $P_n$, every pair of agents must swap at least once, and each swap involves only one pair. So $D(P_n)\ge\binom n2$. By Theorem~\ref{thm:general},
+\[
+\SAC(P_n)\;\ge\;\binom n2-(n-1)\;=\;\binom{n-1}2 .
+\]
+
+\vspace{3pt}\noindent
+\emph{Upper bound.} Number the agents $1,\dots,n$ from left to right. As in Romanello et al.~\cite{romanello}, we keep agent~$1$ fixed and reverse the rest.
+For $j=2,3,\dots,n-1$ in turn, move agent $j$ to the right past every agent with a larger number.
+
+Just before we move agent $j$, the first three agents are $1,j,j+1$, in that order. Thus the first swap brings agent~$j+1$ next to agent~$1$. Since agent~$2$ starts next to agent~$1$, every other agent meets agent~$1$.
+
+Every pair among the remaining $n-1$ agents swaps exactly once. Hence the schedule is complete and uses $\binom{n-1}2$ swaps.
+\end{proof}
+
+\vspace{6pt}
+\noindent
+What can we say about the final arrangement of a shortest complete schedule?
+
+Consider a complete schedule of $M$ swaps on $P_n$ and take the reversal of the initial order as the target. Put $\pi(x)=y$ if agent $x$ finishes where agent $y$ would in the reversal. By Theorem~\ref{thm:count}, we can reach the reversal by inserting $n-c(\pi)$ swaps. Hence
+\[
+M+n-c(\pi)\geq\binom n2
+\qquad\text{and so}\qquad
+M\geq\binom{n-1}2+c(\pi)-1.
+\]
+Thus the original schedule uses at least $c(\pi)-1$ swaps more than the minimum. For a shortest complete schedule, this forces $\pi$ to be a single cycle, as in the first panel of Figure~\ref{fig:loops}. Since $n\geq2$, this cycle has no fixed points, so the final order differs from the complete reversal in every~position.
+
+The single-cycle condition still leaves considerable freedom in the final order.
+On $P_6$, an exhaustive search over all $5^{10}$ sequences of ten swaps starting from $123456$ gives $8{,}484$ shortest complete schedules.
+Between them they attain $86$ of the $5!=120$ final arrangements satisfying the condition.
+Yet only $24$ of these schedules reverse the relative order of five of the six agents, as in the construction of Romanello et al.~\cite{romanello}.
+
+\endgroup
+\section{Other graphs}\label{sec:other}
+
+The bound~\eqref{eq:general} is sharp for paths. It is also sharp for the complete graph~$K_n$, since $\SAC(K_n)=0$ and $D(K_n)=n-1$.
+Among the $142$ connected graphs on $2$ to $6$ vertices, up to isomorphism, we found equality for~$78$. We computed $D(G)$ by breadth-first search over arrangements from a fixed start. For $\SAC(G)$ we also recorded which pairs had met.
+
+The bound can be much weaker on a star. For $n\ge2$ we have $\SAC(K_{1,n-1})=n-2$ (see also~\mbox{\cite[p.~9]{stargalla}}).
+At most one agent starting on a leaf can avoid the center, since two such agents would never meet. Each swap brings only one agent to the center, so at least $n-2$ swaps are necessary.
+Conversely, bring all but one of the original leaf agents to the center in turn. Each meets everyone there.
+Since \mbox{$D(K_{1,n-1})=\lfloor 3(n-1)/2\rfloor$}~\cite{akers}, \eqref{eq:general} gives $\lfloor(n-1)/2\rfloor$, half the minimum number of swaps rounded~up.
+
+Stargalla and Wagner~\cite[Lemma~3.7]{stargalla} give another lower bound by counting how many new pairs can meet in one swap.
+Consider the two trees on four vertices. In each, three pairs have yet to meet at the start, and one swap can bring at most two new pairs together.
+Their bound therefore gives $2$ for both trees. On the path, \eqref{eq:general} gives the exact value of $3$, whereas on the star it gives only $1$ and their bound is exact.
+
+A natural next problem is to characterize the connected graphs that attain equality in~\eqref{eq:general}.
+
+\newpage
+\section*{Formal verification and use of AI}
+
+Theorems~\ref{thm:path}, \ref{thm:general} and~\ref{thm:count} are formalized in Lean~4 with Mathlib.
+The formalization omits the discussion following the proof of Theorem~\ref{thm:path} in Section~\ref{sec:path} and the results of Section~\ref{sec:other}.
+The Lean formalization and the programs used for the computations in Sections~\ref{sec:path} and~\ref{sec:other} are available at \mbox{\url{https://doi.org/10.5281/zenodo.25772187}}.
+
+GPT-6 Astra (OpenAI) found the original proof for the path by considering meetings in chronological order. The author suggested reversing this order to simplify the proof and proposed the extension to all connected graphs. The proofs and Lean formalization were developed in collaboration with GPT and Claude models, which also helped draft and review the manuscript. The author has checked the proofs and takes full responsibility for them.
+
+\vspace{-8pt}
+\begin{thebibliography}{99}
+\fontsize{9}{10.4}\selectfont
+\raggedright
+\setlength{\itemsep}{1.35pt}
+\setlength{\parskip}{1pt}
+\bibitem{akers} S.~B.~Akers and B.~Krishnamurthy, A group-theoretic model for symmetric interconnection networks, \emph{IEEE Transactions on Computers} 38 (1989), 555--566.
+\href{https://doi.org/10.1109/12.21148}{doi:10.1109/12.21148}.
+\bibitem{angel} O.~Angel and I.~Shinkar, A tight upper bound on acquaintance time of graphs, \emph{Graphs and Combinatorics} 32 (2016), 1667--1673.
+\href{https://doi.org/10.1007/s00373-016-1700-4}{doi:10.1007/s00373-016-1700-4}.
+\bibitem{abw} C.~A.~Athanasiadis, T.~Brady and C.~Watt, Shellability of noncrossing partition lattices, \emph{Proceedings of the American Mathematical Society} 135 (2007), 939--949.
+\href{https://doi.org/10.1090/S0002-9939-06-08534-0}{doi:10.1090/S0002-9939-06-08534-0}.
+\bibitem{bst} I.~Benjamini, I.~Shinkar and G.~Tsur, Acquaintance time of a graph, \emph{SIAM Journal on Discrete Mathematics} 28 (2014), 767--785.
+\href{https://doi.org/10.1137/130930078}{doi:10.1137/130930078}.
+\bibitem{oeis} D.~Madina, Sequence A200919, Number of crossings on periodic braids with $n$ strands such that all strands meet, \emph{The On-Line Encyclopedia of Integer Sequences}, 2011. \url{https://oeis.org/A200919}.
+\bibitem{muhle} H.~M\"uhle and V.~Ripoll, Connectivity properties of factorization posets in generated groups, \emph{Order} 37 (2020), 115--149.
+\href{https://doi.org/10.1007/s11083-019-09496-1}{doi:10.1007/s11083-019-09496-1}.
+\bibitem{ogorman} B.~O'Gorman, W.~J.~Huggins, E.~G.~Rieffel and K.~B.~Whaley, Generalized swap networks for near-term quantum computing, preprint, 2019. \href{https://arxiv.org/abs/1905.05118}{arXiv:1905.05118}.
+\bibitem{romanello} R.~Romanello, D.~Lizzio Bosco, G.~Serra and C.~Piazza,
+Qubit routing via swap network: a minimum dominating path approach, in \emph{Computational Science -- ICCS 2026}, Lecture Notes in Computer Science~16783, Springer, 2026, pp.~64--79.
+\href{https://doi.org/10.1007/978-3-032-29921-5_5}{doi:10.1007/978-3-032-29921-5\_5}.
+\bibitem{stargalla} M.~Stargalla and F.~Wagner, Optimized qubit routing for commuting gates via integer programming, preprint, 2025. \href{https://arxiv.org/abs/2507.12199}{arXiv:2507.12199}.
+\bibitem{tjeng} V.~Tjeng, Making friends around a circular table, Mathematics Stack Exchange, question 833541, 2014. \url{https://math.stackexchange.com/q/833541}.
+\bibitem{tseng} I-W.~Tseng, How few SWAPs let every pair of qubits on a line meet?, preprint, version 2, 5~December 2026.
+\href{https://doi.org/10.5281/zenodo.24856833}{doi:10.5281/zenodo.24856833}.
+\bibitem{weggemans} J.~R.~Weggemans et~al., Solving correlation clustering with QAOA and a Rydberg qudit system: a full-stack approach, \emph{Quantum} 6 (2022), 687. \href{https://doi.org/10.22331/q-2022-04-13-687}{doi:10.22331/q-2022-04-13-687}.
+\bibitem{weidenfeller} J.~Weidenfeller et~al., Scaling of the quantum approximate optimization algorithm on superconducting qubit based hardware,
+\emph{Quantum} 6 (2022), 870. \href{https://doi.org/10.22331/q-2022-12-07-870}{doi:10.22331/q-2022-12-07-870}.
+\bibitem{yamanaka} K.~Yamanaka et~al.,
+Swapping labeled tokens on graphs, \emph{Theoretical Computer Science} 586 (2015), 81--94.
+\href{https://doi.org/10.1016/j.tcs.2015.01.052}{doi:10.1016/j.tcs.2015.01.052}.
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Sam Tonetto
+# SPDX-License-Identifier: MIT
+
+name = "serial_acquaintance"
+version = "0.1.0"
+defaultTargets = ["SerialAcquaintance"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "b87b4e8924d08c4fe8ce0ee3f0196e54287b7d53"
+
+[[lean_lib]]
+name = "SerialAcquaintance"
